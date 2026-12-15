@@ -42,7 +42,7 @@ Base das APIs do IBGE: `https://servicodados.ibge.gov.br`. Base do SGS: `https:/
 
 Para o IBGE, solicitar uma UF, uma variável e um período por chamada municipal. Se houver erro de volume, dividir por lotes de códigos de município, validar cobertura e registrar o lote enviado. Para o SGS, enviar datas nas duas extremidades e limitar cada chamada a até dez anos. Usar janelas mensais para os dados macro. Aplicar timeout e tentativas limitadas com espera crescente para falhas transitórias. Registrar o erro final com a fonte, os parâmetros e o identificador de execução.
 
-A exploração vai confirmar as rotas, os anos retornados pela API, a categoria do IPCA e os leiautes dos arquivos. A divulgação oficial da população aponta 2026 como ano de referência mais recente neste planejamento. A comparação de crescimento deve usar uma estimativa anterior da mesma base metodológica e cobertura territorial, com 2024 como candidata inicial se a série oficial confirmar comparabilidade.
+A carga inicial contém as estimativas populacionais de 2021, 2024, 2025 e 2026. Para o crescimento, o Radar usa 2024 como início da série comparada após o Censo Demográfico 2022. A primeira publicação usa 2024–2026 e anualiza o intervalo de dois anos. O recorte evita cruzar a mudança de base demográfica entre a divulgação de 2021 e as divulgações posteriores. O IBGE pode atualizar limites municipais entre edições. [Metodologia e divulgações do IBGE](https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html)
 
 ## Modelo de dados
 
@@ -85,8 +85,9 @@ Os comandos abaixo serão disponibilizados com a implementação. Configurar `DA
 2. Aplicar `sql/001_bronze.sql` no PostgreSQL. O comando da silver aplica `sql/002_silver.sql` na mesma transação que publica as tabelas.
 3. Executar a carga inicial com `python -m src.pipeline --carga-inicial`. O modo incremental será `python -m src.pipeline`.
 4. Publicar a silver a partir da última execução bronze concluída com `python -m src.transformacao.silver`. A carga atual usa PIB per capita da API de Pesquisas para o mesmo ano do PIB total e a composição legal da RMBH em `referencias/rmbh.json`.
-5. Abrir o painel com `python -m streamlit run src/app/Home.py`.
-6. Configurar no n8n o disparo autenticado do pipeline, a partir do ambiente que hospeda Python, e publicar o painel pelo Streamlit Community Cloud.
+5. Publicar a gold com `python -m src.transformacao.gold`. O comando aplica `sql/003_gold.sql` e atualiza as três tabelas em uma transação.
+6. Abrir o painel com `python -m streamlit run src/app/Home.py`.
+7. Configurar no n8n o disparo autenticado do pipeline, a partir do ambiente que hospeda Python, e publicar o painel pelo Streamlit Community Cloud.
 
 ## Referências oficiais
 
