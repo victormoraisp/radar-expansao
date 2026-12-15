@@ -144,9 +144,9 @@ def carregar_rmbh(localidades):
     return membros
 
 
-def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
+def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos, *, capturar_fonte=capturar):
     def ibge(rota, parametros=None):
-        return capturar(conexao, sessao, execucao_id, "IBGE", IBGE + rota, parametros)
+        return capturar_fonte(conexao, sessao, execucao_id, "IBGE", IBGE + rota, parametros)
 
     for rota in ("regioes", "estados", f"estados/{UF}/regioes-imediatas"):
         ibge(f"/api/v1/localidades/{rota}")
@@ -187,7 +187,7 @@ def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
             "dataFinal": ultimo_dia.strftime("%d/%m/%Y"),
         }
         for codigo in (432, 10813):
-            capturar(
+            capturar_fonte(
                 conexao, sessao, execucao_id, "BCB",
                 f"{BCB}/dados/serie/bcdata.sgs.{codigo}/dados", parametros,
             )
@@ -197,7 +197,7 @@ def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
         coletar_pib_per_capita(ibge, municipios)
 
     for conjunto, url in arquivos.items():
-        capturar(
+        capturar_fonte(
             conexao, sessao, execucao_id, "IBGE", url,
             {"conjunto": conjunto}, arquivo=True,
         )

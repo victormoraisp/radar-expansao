@@ -149,10 +149,14 @@ def publicar(conexao):
     ).fetchone()
     if not execucao:
         raise ValueError("Nenhuma execução concluída na bronze.")
+    fonte = "bronze.resposta_fonte"
+    if conexao.execute("SELECT to_regclass('bronze.respostas_execucao')").fetchone()[0]:
+        fonte = "bronze.respostas_execucao"
     capturas = conexao.execute(
-        """
-        SELECT resposta_id, endpoint, payload_json FROM bronze.resposta_fonte
-         WHERE execucao_id = %s AND payload_json IS NOT NULL ORDER BY resposta_id
+        f"""
+        SELECT r.resposta_id, r.endpoint, r.payload_json FROM {fonte} e
+        JOIN bronze.resposta_fonte r USING (resposta_id)
+        WHERE e.execucao_id = %s AND r.payload_json IS NOT NULL ORDER BY r.resposta_id
         """,
         execucao,
     ).fetchall()

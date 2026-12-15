@@ -52,6 +52,7 @@ PK indica chave primária. FK indica chave estrangeira. Campos de data sem horá
 | --- | --- |
 | `bronze.execucao` | `execucao_id uuid` PK, `iniciada_em timestamptz`, `concluida_em timestamptz`, `status text`, `erro text`. |
 | `bronze.resposta_fonte` | `resposta_id bigint` PK, `execucao_id uuid` FK, `fonte text`, `endpoint text`, `parametros jsonb`, `ingerido_em timestamptz`, `sha256 text`, `tipo_conteudo text`, `payload_json jsonb`, `payload_original bytea`. Guardar o JSON original integral e os bytes recebidos. Para arquivos oficiais, guardar os bytes e a edição nos parâmetros. |
+| `bronze.reuso_resposta` | PK `(execucao_id, resposta_id)`, com FKs para a execução consumidora e a resposta original. A visão `bronze.respostas_execucao` reúne capturas novas e reutilizadas para a silver. |
 | `silver.dim_regiao` | `regiao_id smallint` PK, `nome text`, `sigla text`. |
 | `silver.dim_estado` | `uf_id smallint` PK, `regiao_id smallint` FK, `nome text`, `sigla text`. |
 | `silver.dim_regiao_imediata` | `regiao_imediata_id integer` PK, `uf_id smallint` FK, `nome text`. |
@@ -73,7 +74,7 @@ PK indica chave primária. FK indica chave estrangeira. Campos de data sem horá
 
 ## Atualização e consistência
 
-O agendamento de referência é segunda-feira às 08h, no fuso `America/Sao_Paulo`. A execução inicial carrega a referência populacional recente, os anos candidatos à comparação, o PIB de referência e a janela macro. A rotina semanal compara períodos publicados e períodos já carregados. Busca novidades e reapura o mês macro aberto e o último mês encerrado para captar publicações tardias. Revisa as dimensões territoriais conforme a edição oficial disponível.
+O agendamento de referência é segunda-feira às 08h, no fuso `America/Sao_Paulo`. A execução inicial carrega a referência populacional recente, os anos candidatos à comparação, o PIB de referência e a janela macro. A rotina semanal compara períodos e datas de modificação dos metadados do IBGE, reutiliza capturas vigentes e reapura o mês macro aberto e o último mês encerrado. As consultas de localidades são atualizadas a cada execução. O workflow chama o serviço Python por HTTP na rede Docker compartilhada, com autenticação no cabeçalho.
 
 Serializar execuções com um lock no PostgreSQL. Registrar as respostas em bronze antes de publicar silver e gold. Publicar silver e gold em uma transação após validar cobertura dos lotes, chaves e contagens. Se uma fonte falhar ou a cobertura estiver incompleta, manter a última publicação válida e registrar o erro na execução. Usar `upsert` em silver e uma reconstrução transacional em gold para permitir reprocessamento. A bronze mantém os registros de ingestão e permite reconstruir as tabelas sem consultar novamente as fontes.
 

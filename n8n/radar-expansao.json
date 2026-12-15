@@ -1,0 +1,50 @@
+{
+  "name": "Radar de Expansão | Atualização semanal",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": { "interval": [{ "field": "cronExpression", "expression": "0 8 * * 1" }] }
+      },
+      "name": "Segunda-feira às 08h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "id": "efee41e0-abda-48f2-b1e5-8b742bdc3ece"
+    },
+    {
+      "parameters": {},
+      "name": "Teste manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 180],
+      "id": "13f6842e-05af-47cf-a34e-eae44ad88eab"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://radar-atualizacao:8080/atualizar",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": { "timeout": 600000 }
+      },
+      "name": "Atualizar o Radar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "id": "d0314c99-e4a7-41e7-9e77-9ef56965c6bc"
+    }
+  ],
+  "connections": {
+    "Segunda-feira às 08h": {
+      "main": [[{ "node": "Atualizar o Radar", "type": "main", "index": 0 }]]
+    },
+    "Teste manual": {
+      "main": [[{ "node": "Atualizar o Radar", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  }
+}
