@@ -17,3 +17,9 @@ Aplicar `sql/001_bronze.sql` no PostgreSQL, instalar as dependências de `requir
 ## Revisão desta etapa
 
 Cada captura confirmada fica disponível para reprocessamento quando uma consulta posterior falha. A execução registra a falha e suas respostas continuam associadas pelo identificador da execução. O carregamento em um PostgreSQL real depende da configuração do banco.
+
+Na primeira execução no Supabase, as APIs gravaram 47 respostas e o servidor de arquivos do IBGE excedeu o tempo de conexão na transferência do ZIP do PIB. A opção `--retomar <execucao_id>` reaproveita as respostas da execução com falha. Sem `--arquivo-pib`, a coleta usa a API de Pesquisas do IBGE para o PIB per capita. Os registros de PIB total da tabela 5938 continuam associados à execução.
+
+A retomada gravou os nove lotes de PIB per capita, mas o download da planilha de composição metropolitana também excedeu o tempo de conexão. Como referência padrão, `referencias/rmbh.json` registra os 34 municípios definidos no art. 2º da LC estadual 89/2006. Os 34 nomes e códigos foram conferidos com o cadastro de municípios mineiros já gravado na bronze.
+
+A execução `32806bb3-4460-4b59-a6d0-329ce98f9500` foi concluída e conferida no Supabase. Foram preservadas 56 respostas, sendo 32 do IBGE e 24 do Banco Central.

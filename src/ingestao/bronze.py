@@ -6,8 +6,9 @@ import json
 import logging
 import os
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -23,6 +24,7 @@ TAMANHO_LOTE = 100
 LOCK_BRONZE = 3106579
 ERROS_DE_VOLUME = {400, 413, 414, 422, 504}
 LOGGER = logging.getLogger(__name__)
+REFERENCIA_RMBH = Path(__file__).resolve().parents[2] / "referencias" / "rmbh.json"
 
 
 def criar_sessao():
@@ -45,10 +47,22 @@ def criar_sessao():
 
 
 def capturar(conexao, sessao, execucao_id, fonte, endpoint, parametros=None, *, arquivo=False):
-    LOGGER.info("Coletando %s %s %s", fonte, endpoint, parametros or {})
+    parametros = Jsonb(parametros or {})
+    captura = conexao.execute(
+        """
+        SELECT payload_json FROM bronze.resposta_fonte
+         WHERE execucao_id = %s AND fonte = %s AND endpoint = %s AND parametros = %s
+         ORDER BY resposta_id DESC LIMIT 1
+        """,
+        (execucao_id, fonte, endpoint, parametros),
+    ).fetchone()
+    if captura is not None:
+        return captura[0]
+
+    LOGGER.info("Coletando %s %s %s", fonte, endpoint, parametros.obj)
     resposta = sessao.get(
         endpoint,
-        params=None if arquivo else parametros,
+        params=None if arquivo else parametros.obj,
         timeout=(10, 60),
     )
     tipo_conteudo = resposta.headers.get("Content-Type", "")
@@ -75,7 +89,7 @@ def capturar(conexao, sessao, execucao_id, fonte, endpoint, parametros=None, *, 
             execucao_id,
             fonte,
             endpoint,
-            Jsonb(parametros or {}),
+            parametros,
             hashlib.sha256(conteudo).hexdigest(),
             tipo_conteudo or None,
             texto_json,
@@ -104,6 +118,32 @@ def coletar_municipios(consulta, agregado, ano, variavel, municipios):
             raise ValueError(f"Lote sem observações em {rota}: {lote}")
 
 
+def coletar_pib_per_capita(consulta, municipios):
+    for inicio in range(0, len(municipios), TAMANHO_LOTE):
+        lote = municipios[inicio : inicio + TAMANHO_LOTE]
+        codigos = "|".join(lote)
+        rota = f"/api/v1/pesquisas/38/indicadores/47001/resultados/{codigos}"
+        dados = consulta(rota)
+        observados = {
+            str(item["localidade"])[:6]
+            for indicador in dados if indicador["id"] == 47001
+            for item in indicador["res"]
+        }
+        esperados = {codigo[:6] for codigo in lote}
+        if observados != esperados:
+            raise ValueError(f"Cobertura incompleta do PIB per capita no lote iniciado em {lote[0]}")
+
+
+def carregar_rmbh(localidades):
+    referencia = json.loads(REFERENCIA_RMBH.read_text(encoding="utf-8"))
+    membros = referencia["municipios"]
+    cadastro = {str(municipio["id"]): municipio["nome"] for municipio in localidades}
+    divergentes = [codigo for codigo, nome in membros.items() if cadastro.get(codigo) != nome]
+    if len(membros) != 34 or divergentes:
+        raise ValueError(f"Verifique a composição legal da RMBH e os códigos do IBGE: {divergentes}")
+    return membros
+
+
 def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
     def ibge(rota, parametros=None):
         return capturar(conexao, sessao, execucao_id, "IBGE", IBGE + rota, parametros)
@@ -114,6 +154,9 @@ def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
     municipios = sorted({str(municipio["id"]) for municipio in localidades})
     if not municipios:
         raise ValueError(f"IBGE não retornou municípios para a UF {UF}")
+    if "composicao_metropolitana" not in arquivos:
+        membros = carregar_rmbh(localidades)
+        LOGGER.info("Composição legal da RMBH conferida com o cadastro do IBGE: %s municípios.", len(membros))
 
     anos_pop = sorted(int(p["id"]) for p in ibge("/api/v3/agregados/6579/periodos"))
     ano_recente = anos_pop[-1]
@@ -150,6 +193,9 @@ def coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos):
             )
         mes = mes_anterior.replace(day=1)
 
+    if "pib_municipal" not in arquivos:
+        coletar_pib_per_capita(ibge, municipios)
+
     for conjunto, url in arquivos.items():
         capturar(
             conexao, sessao, execucao_id, "IBGE", url,
@@ -170,6 +216,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arquivo-pib", type=url_ibge, help="URL oficial do XLSX ou ZIP do PIB")
     parser.add_argument("--arquivo-rmbh", type=url_ibge, help="URL oficial do XLSX da composição metropolitana")
+    parser.add_argument("--retomar", type=UUID, help="Reaproveita as respostas de uma execução com falha")
     args = parser.parse_args()
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
@@ -182,15 +229,28 @@ def main():
         }.items() if url
     }
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    if len(arquivos) < 2:
-        LOGGER.warning("A carga incluirá os arquivos oficiais somente quando suas URLs forem informadas.")
-    execucao_id = uuid4()
-    referencia = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+    execucao_id = args.retomar or uuid4()
+    fuso = ZoneInfo("America/Sao_Paulo")
+    referencia = datetime.now(fuso).date()
     with psycopg.connect(database_url, autocommit=True) as conexao, criar_sessao() as sessao:
         bloqueio = conexao.execute("SELECT pg_try_advisory_lock(%s)", (LOCK_BRONZE,)).fetchone()
         if not bloqueio[0]:
             parser.exit(1, "Já existe uma carga bronze em execução.\n")
-        conexao.execute("INSERT INTO bronze.execucao (execucao_id) VALUES (%s)", (execucao_id,))
+        if args.retomar:
+            original = conexao.execute(
+                """
+                UPDATE bronze.execucao
+                   SET status = 'em_andamento', concluida_em = NULL, erro = NULL
+                 WHERE execucao_id = %s AND status = 'falha'
+                 RETURNING iniciada_em
+                """,
+                (execucao_id,),
+            ).fetchone()
+            if original is None:
+                parser.exit(1, "Informe o identificador de uma execução com falha.\n")
+            referencia = original[0].astimezone(fuso).date()
+        else:
+            conexao.execute("INSERT INTO bronze.execucao (execucao_id) VALUES (%s)", (execucao_id,))
         try:
             coletar_carga_inicial(conexao, sessao, execucao_id, referencia, arquivos)
         except (Exception, KeyboardInterrupt) as erro:
