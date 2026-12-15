@@ -82,10 +82,11 @@ Serializar execuções com um lock no PostgreSQL. Registrar as respostas em bron
 Os comandos abaixo serão disponibilizados com a implementação. Configurar `DATABASE_URL` por variável de ambiente e usar credenciais de escrita para o pipeline e leitura restrita ao esquema gold para o painel.
 
 1. Instalar as dependências com `python -m pip install -r requirements.txt`.
-2. Aplicar o DDL do projeto no PostgreSQL.
+2. Aplicar `sql/001_bronze.sql` no PostgreSQL. O comando da silver aplica `sql/002_silver.sql` na mesma transação que publica as tabelas.
 3. Executar a carga inicial com `python -m src.pipeline --carga-inicial`. O modo incremental será `python -m src.pipeline`.
-4. Abrir o painel com `python -m streamlit run src/app/Home.py`.
-5. Configurar no n8n o disparo autenticado do pipeline, a partir do ambiente que hospeda Python, e publicar o painel pelo Streamlit Community Cloud.
+4. Publicar a silver a partir da última execução bronze concluída com `python -m src.transformacao.silver`. A carga atual usa PIB per capita da API de Pesquisas para o mesmo ano do PIB total e a composição legal da RMBH em `referencias/rmbh.json`.
+5. Abrir o painel com `python -m streamlit run src/app/Home.py`.
+6. Configurar no n8n o disparo autenticado do pipeline, a partir do ambiente que hospeda Python, e publicar o painel pelo Streamlit Community Cloud.
 
 ## Referências oficiais
 
