@@ -87,7 +87,7 @@ Os comandos abaixo serão disponibilizados com a implementação. Configurar `DA
 3. Executar a carga inicial com `python -m src.pipeline --carga-inicial`. O modo incremental será `python -m src.pipeline`.
 4. Publicar a silver a partir da última execução bronze concluída com `python -m src.transformacao.silver`. A carga atual usa PIB per capita da API de Pesquisas para o mesmo ano do PIB total e a composição legal da RMBH em `referencias/rmbh.json`.
 5. Publicar a gold com `python -m src.transformacao.gold`. O comando aplica `sql/003_gold.sql` e atualiza as três tabelas em uma transação.
-6. Abrir o painel com `python -m streamlit run src/app/Home.py`.
+6. Aplicar `sql/007_leitura_painel.sql` e configurar uma credencial PostgreSQL de leitura com acesso às três tabelas da gold. Definir `RADAR_DASHBOARD_DATABASE_URL` no ambiente local ou nos segredos do Streamlit Community Cloud. Abrir o painel localmente com `python -m streamlit run src/app/Home.py`.
 7. Aplicar `sql/004_bronze_reuso.sql`, `sql/005_publicar_n8n.sql` e `sql/006_api_supabase_n8n.sql` no Supabase. Habilitar a Data API e adicionar `radar_api` à lista de esquemas expostos. As duas visões do fluxo concedem acesso somente ao papel `service_role`. Vincular a credencial Supabase aos dois nós do workflow e testar o disparo manual.
 8. Publicar o painel pelo Streamlit Community Cloud.
 
