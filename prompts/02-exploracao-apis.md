@@ -1,8 +1,12 @@
 # Etapa 2 — Exploração das APIs
 
-## Consulta realizada
+## O que pedi
 
-A partir do PRD e da especificação, testar uma amostra de cada indicador obrigatório e registrar as referências e os formatos retornados. Consultas realizadas em 14/12/2026.
+Em resumo, pedi uma amostra pequena para cada indicador do PRD, com o formato das respostas, os períodos e as unidades de medida.
+
+## O que a IA entregou
+
+Consultas realizadas em 14/12/2026.
 
 | Indicador | Consulta | Resultado da amostra |
 | --- | --- | --- |
@@ -12,8 +16,8 @@ A partir do PRD e da especificação, testar uma amostra de cada indicador obrig
 | Meta Selic | [SGS 432, 01 a 10/12/2026](https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=01/12/2026&dataFinal=10/12/2026) | Dez registros no intervalo, inclusive fim de semana. Campos `data` e `valor` como texto. |
 | Dólar compra | [SGS 10813, 01 a 10/12/2026](https://api.bcb.gov.br/dados/serie/bcdata.sgs.10813/dados?formato=json&dataInicial=01/12/2026&dataFinal=10/12/2026) | Oito registros no mesmo intervalo. Calcular a média mensal com as cotações publicadas. |
 
-## Decisões e verificações pendentes
+## O que foi ajustado após a exploração
 
-- A [lista de períodos da população](https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos) inclui 2021 e 2024–2026. A janela de cinco anos aponta para 2021, mas a comparabilidade precisa ser confirmada nas notas metodológicas antes de selecionar o ano-base.
-- A [lista de períodos do PIB](https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos) vai até 2023. A tabela 5938 fornece o PIB total de 2023 na amostra. Para o PIB per capita, conferir o arquivo da publicação oficial da mesma edição.
-- As chamadas do IBGE foram testadas com recortes pequenos. A cobertura de todos os municípios mineiros, o cruzamento da RMBH e a execução pelo Python seguem para a validação da carga.
+- A [lista de períodos da população](https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos) incluía 2021 e 2024–2026. A publicação adotou 2024 como base comparável após o Censo 2022. O cálculo e a justificativa estão no [registro da Gold](05-camada-gold.md).
+- A [lista de períodos do PIB](https://servicodados.ibge.gov.br/api/v3/agregados/5938/periodos) ia até 2023. A tabela 5938 forneceu o PIB total. O PIB per capita da mesma edição veio da API de Pesquisas do IBGE, conforme o [registro da Bronze](03-camada-bronze.md).
+- A cobertura de Minas Gerais e o cruzamento com a composição da RMBH foram conferidos na carga completa, depois dos testes por amostra.
