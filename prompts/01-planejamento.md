@@ -19,4 +19,4 @@ Especificação para o pipeline IBGE e Banco Central, regras locais do projeto e
 
 ## Revisão humana
 
-Especificação técnica e regras aguardam revisão do responsável pelo projeto.
+Nesta etapa, a especificação e as regras foram preparadas a partir do PRD 1.0. Os testes e ajustes feitos durante a implementação estão documentados nos registros das etapas seguintes.

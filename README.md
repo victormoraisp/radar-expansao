@@ -49,7 +49,7 @@ Os detalhes de instalação, metodologia e testes estão em [spec.md](spec.md), 
 
 ## Como eu usei IA neste projeto
 
-Usei IA para estruturar o PRD, rascunhar código e consultas SQL e investigar erros na integração entre n8n e Supabase. Conferi as sugestões com os dados oficiais do IBGE e do Banco Central, as contagens no Supabase e uma execução completa no n8n. Os [registros do projeto](prompts/) reúnem os prompts, as decisões e os testes de cada etapa.
+Usei IA para estruturar o PRD, gerar versões iniciais de scripts Python e consultas SQL e investigar erros na integração entre n8n e Supabase. A validação incluiu consultas às fontes oficiais, conferência das contagens no Supabase e um teste de ponta a ponta no n8n. Os [registros do projeto](prompts/) mostram os ajustes e os resultados de cada etapa.
 
 ## Fontes
 
