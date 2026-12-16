@@ -16,7 +16,7 @@ A análise considera municípios mineiros fora da Região Metropolitana de Belo 
 | Crescimento populacional | 35% | Crescimento anualizado entre 2024 e 2026 |
 | Atividade econômica por habitante | 25% | PIB per capita de 2023 |
 
-O painel mostra as cinco primeiras cidades do recorte selecionado e detalha a contribuição de cada critério. Para decidir onde abrir, a rede ainda precisa confirmar sua presença no município, investigar a concorrência e avaliar imóveis e custos de implantação.
+O painel mostra as cinco primeiras cidades do recorte selecionado. No detalhe de cada cidade, apresenta a contribuição dos critérios e o PIB municipal total com o ano de referência. Para decidir onde abrir, a rede ainda precisa confirmar sua presença no município, investigar a concorrência e avaliar imóveis e custos de implantação.
 
 ![Ranking municipal e composição da nota de Pouso Alegre](docs/imagens/painel-ranking.jpg)
 
@@ -42,7 +42,7 @@ O fluxo do n8n atualiza o painel toda segunda-feira, às 08h de Brasília. Ele c
 
 1. Crie um projeto Supabase, instale as dependências com `python -m pip install -r requirements.txt` e configure `DATABASE_URL` conforme [o exemplo](.env.example).
 2. Aplique [001_bronze.sql](sql/001_bronze.sql) no SQL Editor e rode `python -m src.pipeline --carga-inicial` na raiz do repositório.
-3. Aplique [005_publicar_n8n.sql](sql/005_publicar_n8n.sql) e [006_api_supabase_n8n.sql](sql/006_api_supabase_n8n.sql). Habilite a Data API, adicione `radar_api` aos esquemas expostos e importe [radar-expansao.json](n8n/radar-expansao.json). Configure a credencial do Supabase nos dois nós nativos.
+3. Aplique [005_publicar_n8n.sql](sql/005_publicar_n8n.sql) e [006_api_supabase_n8n.sql](sql/006_api_supabase_n8n.sql). Habilite a Data API, adicione `radar_api` aos esquemas expostos e importe [radar-expansao.json](n8n/radar-expansao.json). Configure a credencial do Supabase nos dois nós nativos, teste o disparo manual e publique o fluxo para ativar o agendamento.
 4. Aplique [007_leitura_painel.sql](sql/007_leitura_painel.sql), configure uma credencial para o papel de leitura `radar_painel` e informe a conexão em `RADAR_DASHBOARD_DATABASE_URL`. Rode `python -m streamlit run src/app/Home.py` localmente ou configure a variável nos segredos do Streamlit Community Cloud.
 
 Os detalhes de instalação, metodologia e testes estão em [spec.md](spec.md), [prd.md](prd.md) e nos [registros do projeto](prompts/).

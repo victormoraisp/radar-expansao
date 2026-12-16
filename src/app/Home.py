@@ -99,6 +99,7 @@ def mostrar_ranking(dados):
     ]
     maior = max(contribuicoes, key=lambda linha: linha[2])
     st.markdown(f"**Maior contribuição em {cidade}** · {maior[0]} ({numero(maior[2], 2)} pontos)")
+    st.caption(f"PIB municipal de {dados_cidade['ano_pib']} · R$ {numero(dados_cidade['pib_reais'], 2)}")
     origem = [
         f"{numero(dados_cidade['populacao_recente'])} hab. · {dados_cidade['ano_populacao_recente']}",
         f"{numero(dados_cidade['crescimento_anual_pct'], 2)}% a.a. · "

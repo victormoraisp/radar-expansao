@@ -9,18 +9,18 @@ flowchart TB
     IBGE["IBGE"]
     BCB["Banco Central"]
     N8N["n8n"]
-    PY["Pipeline de dados"]
+    PY["Carga inicial em Python"]
     B["PostgreSQL bronze"]
     S["PostgreSQL silver"]
     G["PostgreSQL gold"]
     UI["Streamlit"]
     IBGE --> PY
     BCB --> PY
-    N8N --> PY
+    IBGE --> N8N
+    BCB --> N8N
     PY --> B
+    N8N --> B
     B --> S --> G --> UI
-    PY --> S
-    PY --> G
 ```
 
 Python 3.12, Requests para as APIs, Psycopg 3 para PostgreSQL, Pandas para exploração e leitura do painel, Streamlit para a interface. O banco previsto é Supabase. O n8n dispara a atualização semanal e o Streamlit Community Cloud hospeda o painel.
