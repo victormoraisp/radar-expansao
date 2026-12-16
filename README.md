@@ -6,6 +6,8 @@ O cliente de referência é uma rede regional de academias com mensalidades aces
 
 **[Abrir o painel público](https://radar-expansao-mg.streamlit.app/)**
 
+[Apresentação executiva em PDF](docs/radar-expansao-apresentacao.pdf)
+
 ## Como ler o ranking
 
 A análise considera municípios mineiros fora da Região Metropolitana de Belo Horizonte, com 50 mil a 500 mil habitantes. Cada critério é convertido em nota de 0 a 100 pelo percentil entre as cidades elegíveis com dados completos.
