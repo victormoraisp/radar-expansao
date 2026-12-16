@@ -170,7 +170,9 @@ def mostrar_contexto(macro):
             referencia_fmt = formato_mes(referencia)
             if chave != "ipca" and pd.notna(referencia):
                 referencia_fmt = referencia.strftime("%d/%m/%Y")
-            st.metric(titulo, f"{numero(ultima['valor'], 2)} {unidade}")
+            valor_formatado = numero(ultima["valor"], 2)
+            leitura = f"R$ {valor_formatado}" if chave == "dolar_compra" else f"{valor_formatado} {unidade}"
+            st.metric(titulo, leitura)
             status = f"{formato_mes(atual['mes_referencia'])} {atual['status']}"
             st.caption(f"Última referência {referencia_fmt} · {status}")
             st.altair_chart(grafico_macro(serie, unidade))

@@ -14,3 +14,5 @@ Construir o painel do Streamlit com as três tabelas da gold. Mostrar rapidament
 ## Publicação
 
 Configurar `RADAR_DASHBOARD_DATABASE_URL` nos segredos do Streamlit Community Cloud e usar `src/app/Home.py` como arquivo principal. O mesmo nome de variável funciona para executar localmente.
+
+O painel foi publicado em [radar-expansao-mg.streamlit.app](https://radar-expansao-mg.streamlit.app/). O acesso público foi conferido, com 58 candidatas no ranking e as três séries de contexto econômico carregadas do Supabase.
