@@ -9,7 +9,7 @@ flowchart TB
     IBGE["IBGE"]
     BCB["Banco Central"]
     N8N["n8n"]
-    PY["Pipeline Python"]
+    PY["Pipeline de dados"]
     B["PostgreSQL bronze"]
     S["PostgreSQL silver"]
     G["PostgreSQL gold"]
@@ -74,7 +74,7 @@ PK indica chave primária. FK indica chave estrangeira. Campos de data sem horá
 
 ## Atualização e consistência
 
-O agendamento de referência é segunda-feira às 08h, no fuso `America/Sao_Paulo`. A execução inicial carrega a referência populacional recente, os anos candidatos à comparação, o PIB de referência e a janela macro. A rotina semanal compara períodos e datas de modificação dos metadados do IBGE, reutiliza capturas vigentes e reapura o mês macro aberto e o último mês encerrado. As consultas de localidades são atualizadas a cada execução. O workflow chama o serviço Python por HTTP na rede Docker compartilhada, com autenticação no cabeçalho.
+O agendamento de referência é segunda-feira às 08h, no fuso `America/Sao_Paulo`. A execução inicial em Python carrega a referência populacional recente, os anos candidatos à comparação, o PIB de referência e a janela macro. A atualização no n8n compara períodos e datas de modificação do IBGE, reutiliza capturas vigentes e reapura o mês macro aberto e o último mês encerrado. As consultas de localidades são atualizadas a cada execução. Dois nós nativos do Supabase leem `radar_api.estado_bronze` e publicam em `radar_api.publicacoes` pela Data API. O gatilho da segunda visão chama `bronze.publicar_radar_n8n`, que valida e publica as três camadas em uma transação.
 
 Serializar execuções com um lock no PostgreSQL. Registrar as respostas em bronze antes de publicar silver e gold. Publicar silver e gold em uma transação após validar cobertura dos lotes, chaves e contagens. Se uma fonte falhar ou a cobertura estiver incompleta, manter a última publicação válida e registrar o erro na execução. Usar `upsert` em silver e uma reconstrução transacional em gold para permitir reprocessamento. A bronze mantém os registros de ingestão e permite reconstruir as tabelas sem consultar novamente as fontes.
 
@@ -88,7 +88,8 @@ Os comandos abaixo serão disponibilizados com a implementação. Configurar `DA
 4. Publicar a silver a partir da última execução bronze concluída com `python -m src.transformacao.silver`. A carga atual usa PIB per capita da API de Pesquisas para o mesmo ano do PIB total e a composição legal da RMBH em `referencias/rmbh.json`.
 5. Publicar a gold com `python -m src.transformacao.gold`. O comando aplica `sql/003_gold.sql` e atualiza as três tabelas em uma transação.
 6. Abrir o painel com `python -m streamlit run src/app/Home.py`.
-7. Configurar no n8n o disparo autenticado do pipeline, a partir do ambiente que hospeda Python, e publicar o painel pelo Streamlit Community Cloud.
+7. Aplicar `sql/004_bronze_reuso.sql`, `sql/005_publicar_n8n.sql` e `sql/006_api_supabase_n8n.sql` no Supabase. Habilitar a Data API e adicionar `radar_api` à lista de esquemas expostos. As duas visões do fluxo concedem acesso somente ao papel `service_role`. Vincular a credencial Supabase aos dois nós do workflow e testar o disparo manual.
+8. Publicar o painel pelo Streamlit Community Cloud.
 
 ## Referências oficiais
 

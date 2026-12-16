@@ -3,48 +3,295 @@
   "active": false,
   "nodes": [
     {
-      "parameters": {
-        "rule": { "interval": [{ "field": "cronExpression", "expression": "0 8 * * 1" }] }
-      },
       "name": "Segunda-feira às 08h",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [0, 0],
-      "id": "efee41e0-abda-48f2-b1e5-8b742bdc3ece"
+      "position": [
+        -240,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      }
     },
     {
-      "parameters": {},
       "name": "Teste manual",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea01",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 180],
-      "id": "13f6842e-05af-47cf-a34e-eae44ad88eab"
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
     },
     {
+      "name": "Estado da bronze",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea02",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ],
       "parameters": {
-        "method": "POST",
-        "url": "http://radar-atualizacao:8080/atualizar",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "options": { "timeout": 600000 }
-      },
-      "name": "Atualizar o Radar",
+        "resource": "row",
+        "useCustomSchema": true,
+        "schema": "radar_api",
+        "operation": "getAll",
+        "tableId": "estado_bronze",
+        "returnAll": false,
+        "limit": 1,
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": []
+        }
+      }
+    },
+    {
+      "name": "Planejar catálogos",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea03",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const ibge = 'https://servicodados.ibge.gov.br';\n  const rotas = [\n    '/api/v1/localidades/regioes', '/api/v1/localidades/estados',\n    '/api/v1/localidades/estados/31/regioes-imediatas', '/api/v1/localidades/estados/31/municipios',\n    ...[6579, 5938, 7060].map(id => `/api/v3/agregados/${id}/periodos`),\n  ];\n  return rotas.map(rota => ({json: {fonte: 'IBGE', endpoint: ibge + rota, parametros: {}, url: ibge + rota}}));"
+      }
+    },
+    {
+      "name": "Consultar catálogos",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea04",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [260, 0],
-      "id": "d0314c99-e4a7-41e7-9e77-9ef56965c6bc"
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 4,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "corpo",
+              "fullResponse": false,
+              "neverError": false
+            }
+          },
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "name": "Planejar atualização",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea05",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const estado = $('Estado da bronze').first().json;\n  if (!estado.execucao_anterior) throw new Error('Execute a carga inicial do projeto antes de agendar.');\n  const ibge = 'https://servicodados.ibge.gov.br';\n  const anteriores = estado.respostas || [];\n  const indexar = (endpoint, params) => endpoint + '#' + JSON.stringify(Object.fromEntries(Object.entries(params).sort()));\n  const anterior = new Map(anteriores.map(r => [indexar(r.endpoint, r.parametros), r]));\n  const catalogos = $('Planejar catálogos').all().map((item, i) => {\n    const corpo = $input.all()[i]?.json.corpo;\n    if (typeof corpo !== 'string' || !Array.isArray(JSON.parse(corpo))) {\n      throw new Error(`Catálogo inválido em ${item.json.endpoint}`);\n    }\n    return {fonte: 'IBGE', endpoint: item.json.endpoint, parametros: {}, corpo};\n  });\n  const atual = new Map(catalogos.map(c => [c.endpoint, JSON.parse(c.corpo)]));\n  const cadastro = atual.get(`${ibge}/api/v1/localidades/estados/31/municipios`);\n  if (!cadastro.length) throw new Error('O cadastro municipal de MG veio vazio.');\n  const municipios = [...new Set(cadastro.map(item => String(item.id)))].sort();\n  const novas = [];\n  const reutilizadas = new Set();\n\n  const registrar = (fonte, endpoint, parametros, reaproveitar) => {\n    const salvo = anterior.get(indexar(endpoint, parametros));\n    if (salvo && reaproveitar) {\n      reutilizadas.add(salvo.resposta_id);\n      return;\n    }\n    const consulta = Object.entries(parametros)\n      .map(([nome, valor]) => `${encodeURIComponent(nome)}=${encodeURIComponent(valor)}`).join('&');\n    novas.push({fonte, endpoint, parametros, url: (consulta ? `${endpoint}?${consulta}` : endpoint).replaceAll(\"|\", \"%7C\")});\n  };\n\n  const metadados = id => `${ibge}/api/v3/agregados/${id}/periodos`;\n  const periodos = id => atual.get(metadados(id));\n  const periodoEstavel = (id, item) => {\n    const registro = anterior.get(indexar(metadados(id), {}))?.catalogo\n      ?.find(p => String(p.id) === String(item.id));\n    return registro && registro.modificacao === item.modificacao;\n  };\n  const historico = periodos(6579);\n  const maisRecente = Math.max(...historico.map(p => Number(p.id)));\n  const pop = historico.filter(p => Number(p.id) >= maisRecente - 5);\n  if (!Number.isInteger(maisRecente) || pop.length < 2) throw new Error('Catálogo populacional incompleto.');\n  for (const p of pop) {\n    registrar('IBGE', `${metadados(6579)}/${p.id}/variaveis/9324`,\n      {localidades: 'N6[N3[31]]'}, periodoEstavel(6579, p));\n  }\n  const pib = periodos(5938).reduce((a, b) => Number(a.id) > Number(b.id) ? a : b);\n  const pibEstavel = periodoEstavel(5938, pib);\n  registrar('IBGE', `${metadados(5938)}/${pib.id}/variaveis/37`,\n    {localidades: 'N6[N3[31]]'}, pibEstavel);\n  for (let i = 0; i < municipios.length; i += 100) {\n    const lote = municipios.slice(i, i + 100).join(\"|\");\n    registrar(\"IBGE\", `${ibge}/api/v1/pesquisas/38/indicadores/47001/resultados/${lote}`, {}, pibEstavel);\n  }\n\n  const [ano, mes] = estado.data_referencia.split('-').map(Number);\n  const dataBrasil = iso => iso.split('-').reverse().join('/');\n  const iso = data => data.toISOString().slice(0, 10);\n  const ipca = new Map(periodos(7060).map(p => [String(p.id), p]));\n  for (let i = 0; i < 12; i++) {\n    const inicio = iso(new Date(Date.UTC(ano, mes - 1 - i, 1)));\n    const fim = i === 0 ? estado.data_referencia : iso(new Date(Date.UTC(ano, mes - i, 0)));\n    const periodo = inicio.slice(0, 7).replace('-', '');\n    if (ipca.has(periodo)) {\n      registrar('IBGE', `${metadados(7060)}/${periodo}/variaveis/63`,\n        {localidades: 'N1[all]', classificacao: '315[7169]'},\n        i >= 2 && periodoEstavel(7060, ipca.get(periodo)));\n    }\n    for (const codigo of [432, 10813]) {\n      registrar('BCB', `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${codigo}/dados`,\n        {formato: 'json', dataInicial: dataBrasil(inicio), dataFinal: dataBrasil(fim)}, i >= 2);\n    }\n  }\n  return [{json: {catalogos, novas, reutilizadas: [...reutilizadas], execucao_anterior: estado.execucao_anterior,\n    data_referencia: estado.data_referencia}}];"
+      }
+    },
+    {
+      "name": "Separar consultas",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea06",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.first().json.novas.map(consulta => ({json: consulta}));"
+      }
+    },
+    {
+      "name": "Consultar IBGE e Banco Central",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea07",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 4,
+              "batchInterval": 500
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "corpo",
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 45000
+        }
+      }
+    },
+    {
+      "name": "Montar lote para o Supabase",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea08",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const plano = $('Planejar atualização').first().json;\n  const rmbh = {\"3105004\":\"Baldim\",\"3106200\":\"Belo Horizonte\",\"3106705\":\"Betim\",\"3109006\":\"Brumadinho\",\"3110004\":\"Caeté\",\"3112505\":\"Capim Branco\",\"3117876\":\"Confins\",\"3118601\":\"Contagem\",\"3124104\":\"Esmeraldas\",\"3126000\":\"Florestal\",\"3129806\":\"Ibirité\",\"3130101\":\"Igarapé\",\"3132206\":\"Itaguara\",\"3133709\":\"Itatiaiuçu\",\"3134608\":\"Jaboticatubas\",\"3136603\":\"Nova União\",\"3136652\":\"Juatuba\",\"3137601\":\"Lagoa Santa\",\"3140159\":\"Mário Campos\",\"3140704\":\"Mateus Leme\",\"3141108\":\"Matozinhos\",\"3144805\":\"Nova Lima\",\"3149309\":\"Pedro Leopoldo\",\"3153905\":\"Raposos\",\"3154606\":\"Ribeirão das Neves\",\"3154804\":\"Rio Acima\",\"3155306\":\"Rio Manso\",\"3156700\":\"Sabará\",\"3157807\":\"Santa Luzia\",\"3162922\":\"São Joaquim de Bicas\",\"3162955\":\"São José da Lapa\",\"3165537\":\"Sarzedo\",\"3168309\":\"Taquaraçu de Minas\",\"3171204\":\"Vespasiano\"};\n  const detalhes = $input.all();\n  const novas = plano.novas.flatMap(({fonte, endpoint, parametros}, i) => {\n    const res = detalhes[i]?.json;\n    if (!res || typeof (res.corpo ?? res.body) !== 'string') throw new Error(`Resposta ausente em ${endpoint}`);\n    const status = Number(res.statusCode || 200);\n    if (status !== 200) {\n      const hoje = plano.data_referencia.split('-').reverse().join('/');\n      if (fonte === 'BCB' && status === 404 && parametros.dataFinal === hoje\n          && /nenhum valor|nenhum dado|n[aã]o (h[aá]|existem?) (dados|valores)/i.test(res.corpo ?? res.body)) return [];\n      throw new Error(`A fonte ${fonte} respondeu HTTP ${status} em ${endpoint}`);\n    }\n    const dados = JSON.parse(res.corpo ?? res.body);\n    if (!Array.isArray(dados) || !dados.length) throw new Error(`Consulta vazia ou inválida em ${endpoint}`);\n    return [{fonte, endpoint, parametros, corpo: res.corpo ?? res.body}];\n  });\n  return [{json: {lote: {\n    execucao_anterior: plano.execucao_anterior,\n    data_referencia: plano.data_referencia,\n    novas: [...plano.catalogos, ...novas],\n    reutilizadas: plano.reutilizadas,\n    rmbh,\n  }}}];"
+      }
+    },
+    {
+      "name": "Publicar bronze, silver e gold",
+      "id": "e11a5f4e-e5fc-4100-833e-3a26f58eea09",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "useCustomSchema": true,
+        "schema": "radar_api",
+        "operation": "create",
+        "tableId": "publicacoes",
+        "dataToSend": "autoMapInputData",
+        "inputsToIgnore": ""
+      }
     }
   ],
   "connections": {
     "Segunda-feira às 08h": {
-      "main": [[{ "node": "Atualizar o Radar", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Estado da bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Teste manual": {
-      "main": [[{ "node": "Atualizar o Radar", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Estado da bronze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado da bronze": {
+      "main": [
+        [
+          {
+            "node": "Planejar catálogos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejar catálogos": {
+      "main": [
+        [
+          {
+            "node": "Consultar catálogos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar catálogos": {
+      "main": [
+        [
+          {
+            "node": "Planejar atualização",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Planejar atualização": {
+      "main": [
+        [
+          {
+            "node": "Separar consultas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar consultas": {
+      "main": [
+        [
+          {
+            "node": "Consultar IBGE e Banco Central",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar IBGE e Banco Central": {
+      "main": [
+        [
+          {
+            "node": "Montar lote para o Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar lote para o Supabase": {
+      "main": [
+        [
+          {
+            "node": "Publicar bronze, silver e gold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "timezone": "America/Sao_Paulo"
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 900
   }
 }
