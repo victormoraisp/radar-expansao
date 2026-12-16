@@ -2,6 +2,8 @@
 
 Painel de triagem para redes de academias que avaliam em quais municípios de Minas Gerais abrir uma unidade. O ranking ajuda a escolher cidades para diligência de campo a partir de dados públicos de população e atividade econômica.
 
+O cliente de referência é uma rede regional de academias com mensalidades acessíveis e planos de expansão no interior de Minas Gerais. A Allp Fit é um prospect em potencial para esse estudo.
+
 **[Abrir o painel público](https://radar-expansao-mg.streamlit.app/)**
 
 ## Como ler o ranking
@@ -15,6 +17,10 @@ A análise considera municípios mineiros fora da Região Metropolitana de Belo 
 | Atividade econômica por habitante | 25% | PIB per capita de 2023 |
 
 O painel mostra as cinco primeiras cidades do recorte selecionado e detalha a contribuição de cada critério. Para decidir onde abrir, a rede ainda precisa confirmar sua presença no município, investigar a concorrência e avaliar imóveis e custos de implantação.
+
+![Ranking municipal e composição da nota de Pouso Alegre](docs/imagens/painel-ranking.jpg)
+
+![Contexto econômico com Selic, dólar e IPCA](docs/imagens/painel-contexto.jpg)
 
 ## Arquitetura
 
@@ -30,6 +36,8 @@ No Supabase, a camada **bronze** preserva as respostas oficiais e as referência
 
 O fluxo do n8n atualiza o painel toda segunda-feira, às 08h de Brasília. Ele consulta diretamente as fontes e usa nós Supabase para ler os períodos disponíveis e publicar a atualização. O teste manual registrou 12 capturas novas, 44 reaproveitadas, 853 municípios e 58 candidatas.
 
+![Execução bem-sucedida do fluxo de atualização no n8n](docs/imagens/n8n-execucao.jpg)
+
 ## Como reproduzir
 
 1. Crie um projeto Supabase, instale as dependências com `python -m pip install -r requirements.txt` e configure `DATABASE_URL` conforme [o exemplo](.env.example).
@@ -38,6 +46,10 @@ O fluxo do n8n atualiza o painel toda segunda-feira, às 08h de Brasília. Ele c
 4. Aplique [007_leitura_painel.sql](sql/007_leitura_painel.sql), configure uma credencial para o papel de leitura `radar_painel` e informe a conexão em `RADAR_DASHBOARD_DATABASE_URL`. Rode `python -m streamlit run src/app/Home.py` localmente ou configure a variável nos segredos do Streamlit Community Cloud.
 
 Os detalhes de instalação, metodologia e testes estão em [spec.md](spec.md), [prd.md](prd.md) e nos [registros do projeto](prompts/).
+
+## Como eu usei IA neste projeto
+
+Usei IA para estruturar o PRD, rascunhar código e consultas SQL e investigar erros na integração entre n8n e Supabase. Conferi as sugestões com os dados oficiais do IBGE e do Banco Central, as contagens no Supabase e uma execução completa no n8n. Os [registros do projeto](prompts/) reúnem os prompts, as decisões e os testes de cada etapa.
 
 ## Fontes
 
